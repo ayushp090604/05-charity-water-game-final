@@ -9,29 +9,41 @@ const timerEl = document.getElementById('timer');
 const endScreen = document.getElementById('end-screen');
 const finalScoreEl = document.getElementById('final-score');
 const restartButton = document.getElementById('restart-button');
+const endHomeButton = document.getElementById('end-home-button');
+const difficultyButtons = Array.from(document.querySelectorAll('.difficulty-option'));
+const difficultyMessage = document.getElementById('difficulty-message');
+const difficultyDescription = document.getElementById('difficulty-description');
+const achievementEl = document.getElementById('achievement');
 
 // Game settings
 const GAME_SECONDS = 120; // 2 minutes
 const GRAVITY = 2000; // px/s^2 for jump physics
 const MOVE_SPEED = 420; // px/s horizontal
 const JUMP_SPEED = 780; // px/s initial jump velocity
-const SPAWN_INTERVAL = 400; // ms
+const DIFFICULTY_SETTINGS = {
+	easy: { spawnInterval: 450, speedMultiplier: 0.85 },
+	normal: { spawnInterval: 400, speedMultiplier: 1 },
+	hard: { spawnInterval: 350, speedMultiplier: 1.15, brownChance: 0.2 }
+};
 
 let score = 0;
-let drops = []; // {el, x, y, vy, speed}
+let drops = []; // {el, x, y, vy, speed, isBad}
 let lastTime = null;
 let animId = null;
 let spawnTimer = null;
 let gameEndAt = 0;
+let currentDifficulty = 'normal';
 let keys = { left: false, right: false, up: false };
 let paused = false;
 let remainingMsAtPause = 0;
+let achievementTimer = null;
 
 // Pause UI elements
 const pauseButton = document.getElementById('pause-button');
 const pauseScreen = document.getElementById('pause-screen');
 const resumeButton = document.getElementById('resume-button');
 const pauseRestartButton = document.getElementById('pause-restart-button');
+const homeButton = document.getElementById('home-button');
 
 function formatTime(seconds){
 	const m = Math.floor(seconds/60).toString();
@@ -45,9 +57,61 @@ function resetState(){
 	drops.forEach(d => d.el.remove());
 	drops = [];
 	lastTime = null;
+	if(achievementTimer) clearTimeout(achievementTimer);
+	achievementEl.classList.add('hidden');
+	achievementEl.textContent = '';
+}
+
+function showAchievement(message){
+	achievementEl.textContent = `🏆 ${message}`;
+	achievementEl.classList.remove('hidden');
+	if(achievementTimer) clearTimeout(achievementTimer);
+	achievementTimer = setTimeout(() => {
+		achievementEl.classList.add('hidden');
+		achievementEl.textContent = '';
+	}, 1800);
+}
+
+function setDifficulty(difficulty){
+	currentDifficulty = difficulty;
+	difficultyButtons.forEach(button => {
+		const isActive = button.dataset.difficulty === difficulty;
+		button.classList.toggle('active', isActive);
+		button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+	});
+	const descriptions = {
+		easy: 'Drops fall a little slower, so the game is easier to play.',
+		normal: 'Balanced gameplay with the standard drop speed.',
+		hard: 'Drops fall faster and dirty drops lower your score.'
+	};
+	if(difficultyMessage){
+		difficultyMessage.textContent = `Selected: ${difficulty.charAt(0).toUpperCase() + difficulty.slice(1)} mode.`;
+	}
+	if(difficultyDescription){
+		difficultyDescription.textContent = descriptions[difficulty] || '';
+	}
+}
+
+function showStartScreen(){
+	document.getElementById('start-screen').classList.remove('hidden');
+	gameContainer.classList.add('hidden');
+	gameContainer.setAttribute('aria-hidden','true');
+	pauseScreen.classList.add('hidden');
+	pauseButton.classList.add('hidden');
+	endScreen.classList.add('hidden');
+	paused = false;
+	if(spawnTimer) clearInterval(spawnTimer);
+	if(animId) cancelAnimationFrame(animId);
+	resetState();
 }
 
 function startGame(){
+	if(!currentDifficulty){
+		if(difficultyMessage){
+			difficultyMessage.textContent = 'Please choose a difficulty mode before starting.';
+		}
+		return;
+	}
 	resetState();
 	document.getElementById('start-screen').classList.add('hidden');
 	gameContainer.classList.remove('hidden');
@@ -64,7 +128,7 @@ function startGame(){
 
 	// spawn drops at regular intervals
 	if(spawnTimer) clearInterval(spawnTimer);
-	spawnTimer = setInterval(spawnDrop, SPAWN_INTERVAL);
+	spawnTimer = setInterval(spawnDrop, DIFFICULTY_SETTINGS[currentDifficulty].spawnInterval);
 
 	// animation
 	animId = requestAnimationFrame(loop);
@@ -83,15 +147,18 @@ function endGame(){
 function spawnDrop(){
 	// Create a drop element and give it physics params
 	const drop = document.createElement('div');
-	drop.className = 'drop';
+	const settings = DIFFICULTY_SETTINGS[currentDifficulty];
+	const isBad = currentDifficulty === 'hard' && Math.random() < (settings.brownChance || 0);
+	drop.className = isBad ? 'drop bad-drop' : 'drop';
 	fieldEl.appendChild(drop);
 
 	const fieldRect = fieldEl.getBoundingClientRect();
 	const x = Math.random() * (fieldRect.width - 40) + 20; // px
 	const y = -30; // start above field
-	const speed = 160 + Math.random()*220; // px/s downward
+	const baseSpeed = 160 + Math.random()*220; // px/s downward
+	const speed = baseSpeed * settings.speedMultiplier;
 
-	drops.push({ el: drop, x, y, vy: speed });
+	drops.push({ el: drop, x, y, vy: speed, isBad });
 	drop.style.left = x + 'px';
 	drop.style.top = y + 'px';
 }
@@ -162,7 +229,16 @@ function loop(ts){
 		const bucketRect = bucketEl.getBoundingClientRect();
 		if(dropRect.left + dropRect.width*0.5 > bucketRect.left && dropRect.left + dropRect.width*0.5 < bucketRect.right && dropRect.bottom >= bucketRect.top && dropRect.top <= bucketRect.bottom){
 			// caught
-			score += 1;
+			if(d.isBad){
+				score -= 1;
+			} else {
+				score += 1;
+				if(score === 50){
+					showAchievement('50 Drops Caught! Keep Going!');
+				} else if(score === 100){
+					showAchievement('100 Drops Caught! Keep Going!');
+				}
+			}
 			bucketEl.textContent = score;
 			d.el.remove();
 			drops.splice(i,1);
@@ -206,7 +282,7 @@ function resumeGame(){
 	gameEndAt = Date.now() + remainingMsAtPause;
 	// restart spawn and animation
 	if(spawnTimer) clearInterval(spawnTimer);
-	spawnTimer = setInterval(spawnDrop, SPAWN_INTERVAL);
+	spawnTimer = setInterval(spawnDrop, DIFFICULTY_SETTINGS[currentDifficulty].spawnInterval);
 	lastTime = null;
 	animId = requestAnimationFrame(loop);
 	pauseScreen.classList.add('hidden');
@@ -232,9 +308,14 @@ window.addEventListener('keyup', (e) => {
 
 startButton.addEventListener('click', startGame);
 restartButton.addEventListener('click', startGame);
+endHomeButton.addEventListener('click', showStartScreen);
 pauseButton.addEventListener('click', togglePause);
 resumeButton.addEventListener('click', resumeGame);
 pauseRestartButton.addEventListener('click', ()=>{ pauseScreen.classList.add('hidden'); startGame(); });
+homeButton.addEventListener('click', ()=>{ pauseScreen.classList.add('hidden'); showStartScreen(); });
+difficultyButtons.forEach(button => {
+	button.addEventListener('click', () => setDifficulty(button.dataset.difficulty));
+});
 
 // Accessibility: allow Enter to start when focused
 startButton.addEventListener('keyup', (e)=>{ if(e.key==='Enter') startGame(); });
@@ -242,4 +323,6 @@ startButton.addEventListener('keyup', (e)=>{ if(e.key==='Enter') startGame(); })
 // Keep clickable elements focusable
 startButton.tabIndex = 0;
 restartButton.tabIndex = 0;
+difficultyButtons.forEach(button => { button.tabIndex = 0; });
+setDifficulty(currentDifficulty);
 

@@ -11,7 +11,22 @@
     <div id="start-screen">
         <h1>Rain for Change</h1>
         <p>Catch as many water drops as you can in 2 minutes.</p>
+
+        <div class="difficulty-selector" role="group" aria-label="Select game difficulty">
+            <button type="button" class="difficulty-option" data-difficulty="easy">Easy</button>
+            <button type="button" class="difficulty-option active" data-difficulty="normal">Normal</button>
+            <button type="button" class="difficulty-option" data-difficulty="hard">Hard</button>
+        </div>
+        <p id="difficulty-message" class="difficulty-message">Choose a difficulty to begin.</p>
+        <p id="difficulty-description" class="difficulty-description">Balanced gameplay with the standard drop speed.</p>
+
         <button id="start-button">Start</button>
+        <footer class="home-footer">
+            <a href="https://www.charitywater.org/" target="_blank" rel="noopener noreferrer" class="home-footer-link">
+                <img src="img/cw_logo.png" alt="Charity Water logo" class="home-footer-logo">
+                <span>charity: water</span>
+            </a>
+        </footer>
     </div>
 
     <div id="game-container" class="hidden" aria-hidden="true">
@@ -29,6 +44,7 @@
         <div id="field">
             <div id="grass"></div>
             <div id="bucket" aria-live="polite">0</div>
+            <div id="achievement" class="achievement hidden" aria-live="polite"></div>
         </div>
 
         <button id="pause-button" class="hidden" aria-pressed="false" title="Pause">⏸</button>
@@ -36,9 +52,10 @@
         <div id="pause-screen" class="overlay hidden">
             <div class="panel">
                 <h2>Paused</h2>
-                <div style="display:flex; gap:10px; justify-content:center; margin-top:8px;">
+                <div style="display:flex; gap:10px; justify-content:center; margin-top:8px; flex-wrap:wrap;">
                     <button id="resume-button">Resume</button>
                     <button id="pause-restart-button">Restart</button>
+                    <button id="home-button">Home</button>
                 </div>
             </div>
         </div>
@@ -47,7 +64,10 @@
             <div class="panel">
                 <h2>Time's up!</h2>
                 <p>Your score: <span id="final-score">0</span></p>
-                <button id="restart-button">Play Again</button>
+                <div style="display:flex; gap:10px; justify-content:center; margin-top:12px; flex-wrap:wrap;">
+                    <button id="restart-button">Play Again</button>
+                    <button id="end-home-button">Home</button>
+                </div>
             </div>
         </div>
     </div>
